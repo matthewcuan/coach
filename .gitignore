@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Recordings and generated match output
+*.mkv
+*.mp4
+*.mov
+*.webm
+*.avi
+coaching-report.md
+coaching-prompt.txt
+capture.json
+manifest.json
+api-usage.json
+ai-status.txt
+cloud-files-to-delete.txt
