@@ -1,7 +1,9 @@
 """Automatic post-match coaching. Only OBS screenshots/recordings; no game inputs."""
 from __future__ import annotations
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+import difflib
 import io
 import json
 import os
@@ -34,6 +36,17 @@ def classify(top, center, starts=START, ends=END):
         if re.search(r"\b"+re.escape(norm(marker))+r"\b", text):
             return "start", norm(marker)
     return "none", ""
+
+def header_result(left, right, ends=END):
+    """Result from the post-match top bar, whose heavy lettering OCR garbles (KMEEEAT for DEFEAT).
+
+    The plain LEAVING GAME IN countdown on the right confirms the screen, so a loose match is safe.
+    """
+    if "leaving game" not in norm(right): return ""
+    scores=[(difflib.SequenceMatcher(None,word,norm(end)).ratio(),norm(end))
+            for word in norm(left).split() for end in ends]
+    score,result=max(scores,default=(0,""))
+    return result if score>=.6 else ""
 
 @dataclass
 class Detector:
@@ -71,14 +84,14 @@ def ocr_exe():
     if p.is_file(): return str(p)
     raise RuntimeError("Tesseract not found. Install English OCR; see AUTO-README.md.")
 
-def ocr_crop(image, region, exe):
+def ocr_crop(image, region, exe, psm=11):
     from PIL import ImageOps
     w,h=image.size
     crop=image.crop(tuple(round(v*(w if i%2==0 else h)) for i,v in enumerate(region)))
     crop=ImageOps.autocontrast(ImageOps.grayscale(crop))
     buf=io.BytesIO(); crop.save(buf,format="PNG")
-    result=subprocess.run([exe,"stdin","stdout","-l","eng","--psm","11"],input=buf.getvalue(),
-                          capture_output=True,timeout=8,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    result=subprocess.run([exe,"stdin","stdout","-l","eng","--psm",str(psm)],input=buf.getvalue(),
+                          capture_output=True,timeout=8,env={**os.environ,"OMP_THREAD_LIMIT":"1"},creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
     if result.returncode: raise RuntimeError("Tesseract OCR failed: "+result.stderr.decode(errors="replace")[-350:])
     return result.stdout.decode(errors="replace")
 
@@ -87,9 +100,11 @@ def screenshot_text(client, source, exe):
     data=client.request("GetSourceScreenshot",{"sourceName":source,"imageFormat":"png","imageWidth":1600})
     image=Image.open(io.BytesIO(base64.b64decode(data["imageData"].split(",",1)[1]))).convert("RGB")
     # Central strips exclude most chat, kill feed, and subtitles. Calibrate for HUD variants.
-    top=ocr_crop(image,(.15,0,.85,.38),exe)
-    center=ocr_crop(image,(.18,.28,.82,.68),exe)
-    return top, center
+    # An open scoreboard can hide the central result, so also read the post-match bar and rank screen.
+    crops=[((.15,0,.85,.38),11),((.18,.28,.82,.68),11),((0,0,.15,.07),11),((.70,0,1,.07),11),((0,.09,.30,.24),6)]
+    with ThreadPoolExecutor(len(crops)) as pool:
+        top,center,left,right,rank=pool.map(lambda c:ocr_crop(image,c[0],exe,c[1]),crops)
+    return top, "\n".join((center,rank,header_result(left,right)))
 
 @dataclass(frozen=True)
 class Run:

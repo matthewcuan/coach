@@ -20,6 +20,7 @@ This standalone Windows package includes the original manual replay tool and an 
 - Leave AI unchecked on the first trial. Click **Arm auto monitor** before queueing. Minimize the tool and play normally.
 - A start cue (such as **ASSEMBLE YOUR TEAM**) must appear on two consecutive OCR polls. Then OBS begins capturing. The app does not start recording simply because Overwatch is running.
 - A final central **VICTORY**, **DEFEAT**, or **DRAW** cue on two consecutive polls stops the recording, provided at least 60 seconds have elapsed. Round-complete notices alone do not stop capture. A 45-minute timeout or Disarm during a match stops and preserves the recording, but does not send it for paid analysis.
+- If the scoreboard hides that central cue, the result is read from the post-match bar (the screen with LEAVING GAME IN) or the competitive rank screen instead.
 - If the capture source is unreadable for 10 polls in a row (for example, the game closed), the recording is stopped and kept as an uncertain match, and the monitor keeps watching. If OBS itself closes, the monitor stops.
 - Status becomes Watching again while a background worker compresses the finished recording. The next match can be recorded while the previous one is processed.
 - Match History shows the detected result cue (not verified game data), duration, and whether an AI report is ready. Select a match to see its report, or click Open match folder for clips and prompt.

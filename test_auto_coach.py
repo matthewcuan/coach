@@ -53,6 +53,26 @@ class TestDetection(unittest.TestCase):
         ImageDraw.Draw(image).text((800,430),"VICTORY!",font=font,anchor="mm",fill="#ffcf59")
         buf=io.BytesIO(); image.save(buf,format="PNG")
         self.assertEqual(ac.classify(*ac.screenshot_text(f,"Overwatch",ac.ocr_exe())),("end","victory"))
+    def read_game_strip(self,name,position):
+        """Run a strip of a real 1600x900 game screenshot through the live OCR path."""
+        from PIL import Image
+        image=Image.new("RGB",(1600,900),(70,90,150))
+        with Image.open(Path(__file__).parent/"test_images"/name) as strip: image.paste(strip,position)
+        buf=io.BytesIO(); image.save(buf,format="PNG")
+        client=SimpleNamespace(request=lambda *a:{"imageData":"data:image/png;base64,"+base64.b64encode(buf.getvalue()).decode()})
+        return ac.classify(*ac.screenshot_text(client,"Overwatch",ac.ocr_exe()))
+    @unittest.skipUnless(shutil.which("tesseract"),"Tesseract required")
+    def test_result_in_post_match_header(self):
+        self.assertEqual(self.read_game_strip("summary-defeat.png",(0,0)),("end","defeat"))
+    @unittest.skipUnless(shutil.which("tesseract"),"Tesseract required")
+    def test_result_on_rank_screen(self):
+        self.assertEqual(self.read_game_strip("rank-defeat.png",(0,81)),("end","defeat"))
+        self.assertEqual(self.read_game_strip("rank-victory.png",(0,81)),("end","victory"))
+    def test_header_result_needs_leaving_game_text(self):
+        self.assertEqual(ac.header_result("KMEEEAT =","LEAVING GAMEIN: 1 9"),"defeat")
+        self.assertEqual(ac.header_result("VICTQRY","LEAVING GAME IN: 7"),"victory")
+        self.assertEqual(ac.header_result("DEFEAT","MATCH TIME: 11:05"),"")
+        self.assertEqual(ac.header_result("=","LEAVING GAME IN: 7"),"")
     def test_timeout(self):
         d=ac.Detector(max_seconds=100)
         d.mark_start(0)
