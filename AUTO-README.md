@@ -27,7 +27,17 @@ This standalone Windows package includes the original manual replay tool and an 
 
 **Important:** Detection is experimental and English-focused. Text may differ between game modes, HUD layout, resolution, or game updates; OCR can miss text or falsely trigger. Configure comma-separated start and end cues in the UI. End cues should be exact standalone centered lines. The app intentionally does not use queue status, hidden telemetry, or gameplay hooks. Test several matches locally before relying on automation. Watch the log for detected cues. If it misses a start, use **Start now**; if it misses a result, use **Stop now**. Manual stops preserve local clips but do not auto-upload uncertain footage. If OBS stops externally or crashes, use launch-manual.bat → Prepare existing file and select the saved recording. You cannot recover moments before OBS started recording. If you want absolutely every moment preserved, use OBS manual recording for the full session instead.
 
-## Optional automatic AI coach
+## ChatGPT coaching via Google Drive (no separate OpenAI API key)
+
+This workflow uses a private Google Drive folder and your own ChatGPT account with Drive access and video analysis. It is post-match coaching, not a live gameplay assistant. The app itself does not call ChatGPT or set up a scheduled task.
+
+1. Install Google Drive for desktop and create a private, writable folder for match history. Ensure the folder is syncing to the intended Google account; do not share it publicly.
+2. In Auto Coach, browse to that folder under **History folder (local or synced)**. Leave paid AI uploads unchecked and arm the monitor. The app remembers the selected history folder locally on this machine after arming.
+3. Verify a completed match folder has reached Drive with all MP4 clips listed in manifest.json, coaching-prompt.txt and capture.json. The capture.json file is written after preparation, but sync order is not guaranteed.
+4. Connect the intended Google Drive account in ChatGPT. If scheduled tasks and video analysis are available, configure a task to check the private folder periodically. Ask it to review only complete matches with every listed clip available, skip already-reviewed or uncertain matches, and save a timestamped coaching report alongside each reviewed match. Verify the first report actually uses the video evidence and not merely the metadata. Otherwise, open the synced clips in ChatGPT manually.
+5. Keep the paid API option disabled for this workflow. ChatGPT account limits, connected Drive permissions, video support and task scheduling availability still apply. Drive sync and the separate ChatGPT task are responsible for transfer and review; they are not managed by this application. Local Match History does not automatically display reports saved as Google Docs.
+
+## Optional automatic AI coach (paid API)
 
 The local capture works without an API key. To enable automatic reports:
 
@@ -49,7 +59,7 @@ Official sources:
 
 ## Storage and cleanup
 
-Default: Videos/ReplayCoachAuto. Each finished match has a unique timestamped folder with MP4 clips, manifest.json, capture.json, coaching-prompt.txt and (if authorized and successful) coaching-report.md plus api-usage.json. It references the original in the OBS recording folder, which is untouched. Disk consumption grows over time; delete unwanted recordings/match folders manually. Do not move or delete the output folder while the worker is processing. Changing the history folder while armed does not change the current session's capture destination.
+Default: Videos/ReplayCoachAuto. The selected history folder is remembered locally after arming. Each finished match has a unique timestamped folder with MP4 clips, manifest.json, capture.json, coaching-prompt.txt and (if authorized and successful) coaching-report.md plus api-usage.json. It references the original in the OBS recording folder, which is untouched. Disk consumption grows over time; delete unwanted recordings/match folders manually. Do not move or delete the output folder while the worker is processing. Changing the history folder while armed does not change the current session's capture destination.
 
 ## Tests and verification
 

@@ -16,3 +16,10 @@ manifest.json
 api-usage.json
 ai-status.txt
 cloud-files-to-delete.txt
+
+# Machine-local settings and credentials
+settings.json
+settings.json.tmp
+.env.*
+credentials.json
+token.json

@@ -2,6 +2,8 @@
 
 A small local Windows utility that controls OBS recording and turns a match into manageable MP4 clips for ChatGPT coaching. It does not open replay codes, automate game inputs, access game memory, upload footage, or call an AI API. You still import the code and select the player in Overwatch. You can also use any existing recording.
 
+For automatic match detection and an optional private Google Drive / ChatGPT workflow, see [Auto Coach instructions](AUTO-README.md).
+
 ## One-time setup (Windows 10/11)
 
 1. Install Python 3.10–3.13 (with the Python launcher and Tkinter): https://www.python.org/downloads/windows/

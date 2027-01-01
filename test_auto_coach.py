@@ -11,6 +11,24 @@ import base64
 import io
 import auto_coach as ac
 
+class TestPreferences(unittest.TestCase):
+    def test_history_folder_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings=Path(tmp)/"preferences"/"settings.json"
+            folder=Path(tmp)/"private synced folder"
+            ac.save_history_folder(folder,settings)
+            self.assertEqual(ac.load_history_folder(settings),folder)
+            self.assertEqual(json.loads(settings.read_text()),{"history_folder":str(folder)})
+
+    def test_invalid_or_missing_settings_fall_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings=Path(tmp)/"settings.json"
+            default=Path.home()/"Videos"/"ReplayCoachAuto"
+            self.assertEqual(ac.load_history_folder(settings),default)
+            for content in ("invalid JSON","[]",'{"history_folder":""}','{"history_folder":42}'):
+                settings.write_text(content)
+                self.assertEqual(ac.load_history_folder(settings),default)
+
 class TestDetection(unittest.TestCase):
     def test_screen_cues(self):
         self.assertEqual(ac.classify("ASSEMBLE YOUR TEAM",""),("start","assemble your team"))
