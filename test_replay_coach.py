@@ -51,6 +51,18 @@ class TestCapture(unittest.TestCase):
         with patch.object(rc,"media_info",side_effect=KeyError("duration")),patch.object(rc.time,"sleep"):
             with self.assertRaisesRegex(RuntimeError,"not readable"):
                 rc.wait_ready("recording.mkv")
+    def test_wrong_password_is_explained(self):
+        # OBS closes the connection on a bad password, so the next read is empty.
+        import websocket
+        hello=json.dumps({"op":0,"d":{"authentication":{"salt":"s","challenge":"c"}}})
+        class FakeSocket:
+            replies=[hello,""]
+            def recv(self): return self.replies.pop(0)
+            def send(self,data): pass
+            def close(self): pass
+        with patch.object(websocket,"create_connection",return_value=FakeSocket()):
+            with self.assertRaisesRegex(RuntimeError,"password"):
+                rc.OBS("wrong")
     def test_existing_recording_not_stopped(self):
         class FakeOBS:
             def request(self,kind):

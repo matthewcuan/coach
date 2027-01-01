@@ -145,8 +145,9 @@ class OBS:
                 secret = base64.b64encode(hashlib.sha256((password + auth["salt"]).encode()).digest()).decode()
                 identify["authentication"] = base64.b64encode(hashlib.sha256((secret + auth["challenge"]).encode()).digest()).decode()
             self.ws.send(json.dumps({"op":1,"d":identify}))
-            if json.loads(self.ws.recv()).get("op") != 2:
-                raise RuntimeError("OBS authentication failed.")
+            reply = self.ws.recv()  # Empty when OBS closes the connection on a bad password.
+            if not reply or json.loads(reply).get("op") != 2:
+                raise RuntimeError("OBS rejected the password. Copy it again from OBS: Tools > WebSocket Server Settings > Show Connect Info.")
         except Exception:
             self.ws.close()
             raise
