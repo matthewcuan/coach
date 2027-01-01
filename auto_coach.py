@@ -11,7 +11,9 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import socket
 import subprocess
+import sys
 import threading
 import time
 from datetime import datetime
@@ -76,6 +78,31 @@ class Detector:
         elif self.clear_seen and now-self.stopped>=self.cooldown and kind=="start" and self.streak>=self.confirm:
             return "start",marker
         return None
+
+def obs_listening(port):
+    try:
+        with socket.create_connection(("127.0.0.1",port),timeout=1): return True
+    except OSError: return False
+
+def obs_running():
+    result=subprocess.run(["tasklist","/FI","IMAGENAME eq obs64.exe","/NH"],capture_output=True,text=True,
+                          creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+    return "obs64.exe" in result.stdout.lower()
+
+def start_obs():
+    exe=Path(os.environ.get("ProgramFiles","C:/Program Files"))/"obs-studio/bin/64bit/obs64.exe"
+    if not exe.is_file(): raise RuntimeError("OBS not found. Open it yourself, then arm the monitor.")
+    subprocess.Popen([str(exe),"--minimize-to-tray"],cwd=exe.parent)  # OBS must start in its own folder.
+
+def ensure_obs(port, log, attempts=45):
+    """Open OBS if it is closed and wait until it accepts connections."""
+    if obs_listening(port): return
+    if not obs_running():
+        log("Starting OBS."); start_obs()
+    for _ in range(attempts):
+        if obs_listening(port): return
+        time.sleep(1)
+    raise RuntimeError("OBS is not accepting connections. Enable Tools > WebSocket Server Settings in OBS, then arm the monitor.")
 
 def ocr_exe():
     exe=shutil.which("tesseract")
@@ -265,8 +292,10 @@ def monitor(run, commands, stopped, enqueue, log, state, factory=OBS, read_text=
         client=factory(run.password,run.port)
         if client.request("GetRecordStatus")["outputActive"]:
             raise RuntimeError("Stop existing OBS recording before enabling Auto Coach.")
-        # Check source and OCR before arming.
-        read_text(client,run.source,exe)
+        try: read_text(client,run.source,exe)
+        except Exception as exc:
+            client.request("GetRecordStatus")  # Raises if OBS itself is gone.
+            log(f"Cannot see {run.source} in OBS yet ({type(exc).__name__}). Waiting for the game to open.")
         state("Watching"); log("Waiting for start text. Queue for a match.")
         while not stopped.is_set():
             now=time.monotonic()
@@ -308,7 +337,7 @@ def monitor(run, commands, stopped, enqueue, log, state, factory=OBS, read_text=
         if client: client.close()
         state("Stopped")
 
-def main():
+def main(auto=False):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     root=tk.Tk(); root.title("Replay Coach Auto"); root.geometry("920x760"); root.minsize(810,700)
@@ -330,7 +359,7 @@ def main():
         ttk.Entry(parent,textvariable=v[key],show="*" if hide else "").grid(row=r,column=c+1,padx=(0,10),pady=3,sticky="ew")
     field(config,"source","OBS capture source","Overwatch",0)
     field(config,"port","Port","4455",0,2)
-    field(config,"password","OBS password","",1,hide=True)
+    field(config,"password","OBS password (blank = automatic)","",1,hide=True)
     field(config,"players","Your player name","",1,2)
     field(config,"hero","Hero / role","",2)
     field(config,"rank","Current rank","",2,2)
@@ -448,6 +477,7 @@ def main():
                     running=False; start_btn.config(state="normal"); stop_btn.config(state="disabled")
             elif kind=="job": working+=value; pending.set(f"{working} pending")
             elif kind=="refresh": refresh()
+            elif kind=="arm": start_monitor()
         root.after(150,poll)
     def close():
         if running or working:
@@ -455,6 +485,12 @@ def main():
         else: root.destroy()
     root.protocol("WM_DELETE_WINDOW",close); refresh(); poll()
     append("Ready. Open OBS with your Overwatch Game Capture scene active. Arm before queueing.")
+    if auto:
+        port=int(v["port"].get())
+        def prepare_obs():
+            try: ensure_obs(port,log); msg.put(("arm",None))
+            except Exception as exc: log(f"Automatic start failed: {exc}")
+        threading.Thread(target=prepare_obs,daemon=True).start()
     root.mainloop()
 
-if __name__=="__main__": main()
+if __name__=="__main__": main("--auto" in sys.argv[1:])

@@ -127,6 +127,15 @@ aim assessments and use the visible match clock where available.
     log(f"Ready: {folder}")
     return folder
 
+def obs_password(typed):
+    """Use the typed password, or the one OBS keeps in its own settings on this PC."""
+    if typed: return typed
+    path = Path(os.environ.get("APPDATA", "")) / "obs-studio/plugin_config/obs-websocket/config.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig")).get("server_password", "")
+    except (OSError, ValueError):
+        return ""
+
 class OBS:
     """Minimal OBS WebSocket v5 client; only accesses the loopback endpoint."""
     def __init__(self, password, port=4455):
@@ -142,6 +151,7 @@ class OBS:
             identify = {"rpcVersion": 1, "eventSubscriptions": 0}
             auth = hello["d"].get("authentication")
             if auth:
+                password = obs_password(password)
                 secret = base64.b64encode(hashlib.sha256((password + auth["salt"]).encode()).digest()).decode()
                 identify["authentication"] = base64.b64encode(hashlib.sha256((secret + auth["challenge"]).encode()).digest()).decode()
             self.ws.send(json.dumps({"op":1,"d":identify}))

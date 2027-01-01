@@ -5,5 +5,5 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-".venv\Scripts\python.exe" auto_coach.py
+".venv\Scripts\python.exe" auto_coach.py --auto
 if errorlevel 1 pause

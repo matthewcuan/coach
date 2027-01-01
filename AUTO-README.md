@@ -27,6 +27,10 @@ This standalone Windows package includes the original manual replay tool and an 
 
 **Important:** Detection is experimental and English-focused. Text may differ between game modes, HUD layout, resolution, or game updates; OCR can miss text or falsely trigger. Configure comma-separated start and end cues in the UI. End cues should be exact standalone centered lines. The app intentionally does not use queue status, hidden telemetry, or gameplay hooks. Test several matches locally before relying on automation. Watch the log for detected cues. If it misses a start, use **Start now**; if it misses a result, use **Stop now**. Manual stops preserve local clips but do not auto-upload uncertain footage. If OBS stops externally or crashes, use launch-manual.bat → Prepare existing file and select the saved recording. You cannot recover moments before OBS started recording. If you want absolutely every moment preserved, use OBS manual recording for the full session instead.
 
+## One-click start
+
+`launch.bat` opens OBS if it is closed, then arms the monitor. Leave the OBS password blank to use the one in OBS's own settings on this PC; Replay Coach does not save or log it. You can launch before Overwatch is open. Paid AI reports are never switched on automatically. Run `auto_coach.py` without `--auto` to arm manually.
+
 ## Optional automatic AI coach
 
 The local capture works without an API key. To enable automatic reports:

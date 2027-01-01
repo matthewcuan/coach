@@ -63,6 +63,15 @@ class TestCapture(unittest.TestCase):
         with patch.object(websocket,"create_connection",return_value=FakeSocket()):
             with self.assertRaisesRegex(RuntimeError,"password"):
                 rc.OBS("wrong")
+    def test_blank_password_uses_saved_obs_password(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config=Path(tmp)/"obs-studio/plugin_config/obs-websocket/config.json"
+            with patch.dict(rc.os.environ,{"APPDATA":tmp}):
+                self.assertEqual(rc.obs_password(""),"")
+                config.parent.mkdir(parents=True)
+                config.write_text(json.dumps({"server_password":"saved"}))
+                self.assertEqual(rc.obs_password(""),"saved")
+                self.assertEqual(rc.obs_password("typed"),"typed")
     def test_existing_recording_not_stopped(self):
         class FakeOBS:
             def request(self,kind):
