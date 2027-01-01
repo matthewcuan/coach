@@ -156,6 +156,27 @@ def write_atomic(path, text):
     temp.write_text(text,encoding="utf-8")
     temp.replace(path)
 
+def settings_path():
+    """Machine-local preferences only; never store credentials or upload consent."""
+    root=Path(os.environ.get("LOCALAPPDATA") or (Path.home()/".config"))
+    return root/"ReplayCoachAuto"/"settings.json"
+
+def load_history_folder(path=None):
+    path=path if path is not None else settings_path()
+    try:
+        saved=json.loads(path.read_text(encoding="utf-8"))
+        folder=saved.get("history_folder") if isinstance(saved,dict) else None
+        if isinstance(folder,str) and folder.strip():
+            return Path(folder).expanduser()
+    except (OSError,ValueError):
+        pass
+    return Path.home()/"Videos"/"ReplayCoachAuto"
+
+def save_history_folder(folder,path=None):
+    path=path if path is not None else settings_path()
+    path.parent.mkdir(parents=True,exist_ok=True)
+    write_atomic(path,json.dumps({"history_folder":str(folder)},indent=2))
+
 def previous_reports(root, limit=3):
     history=[]
     for f in sorted(root.glob("*/coaching-report.md"),key=lambda p:p.stat().st_mtime,reverse=True)[:limit]:
@@ -246,7 +267,7 @@ def process_match(source, run, outcome, started, reason, log=print, allow_ai=Tru
             log(f"AI report failed ({type(exc).__name__}). Original and clips retained; try manual review.")
             write_atomic(folder/"ai-status.txt",f"AI failed: {type(exc).__name__}. Check API access, billing, model availability, and connection. No automatic retry.")
     else:
-        write_atomic(folder/"ai-status.txt","Local capture only. Upload clips and coaching-prompt.txt to ChatGPT when desired.")
+        write_atomic(folder/"ai-status.txt","Local capture only. Upload clips and coaching-prompt.txt to ChatGPT, or use a privately synced history folder with your separately configured ChatGPT coaching task.")
     return folder
 
 def monitor(run, commands, stopped, enqueue, log, state, factory=OBS, read_text=screenshot_text):
@@ -375,8 +396,8 @@ def main(auto=False):
     field(cloud,"limit","AI match cap / session","3",1,2)
     ttk.Label(cloud,text=f"Model: {MODEL} • video uploads removed after analysis where possible").grid(row=2,column=0,columnspan=4,sticky="w")
     output=ttk.Frame(tab); output.grid(row=2,sticky="ew"); output.columnconfigure(1,weight=1)
-    folder=tk.StringVar(value=str(Path.home()/"Videos"/"ReplayCoachAuto"))
-    ttk.Label(output,text="History folder").grid(row=0,column=0,padx=(0,8))
+    folder=tk.StringVar(value=str(load_history_folder()))
+    ttk.Label(output,text="History folder (local or synced)").grid(row=0,column=0,padx=(0,8))
     ttk.Entry(output,textvariable=folder).grid(row=0,column=1,sticky="ew")
     def select_folder():
         f=filedialog.askdirectory()
@@ -416,6 +437,10 @@ def main(auto=False):
                 if not key: raise ValueError("Enter an API key or set OPENAI_API_KEY.")
                 if not messagebox.askyesno("Confirm paid AI uploads",f"Allow up to {run.limit} matches in this session to be uploaded to OpenAI for paid video analysis? Costs vary with video reads/tokens. This is not a dollar limit. Videos may contain player names and chat."): return
         except Exception as exc: messagebox.showerror("Check settings",str(exc)); return
+        try:
+            save_history_folder(run.output)
+        except OSError:
+            log("Could not save history folder preference; capture can still continue.")
         running=True; stopped=threading.Event(); commands=queue.Queue()
         status.set("Connecting"); start_btn.config(state="disabled"); stop_btn.config(state="normal")
         manual_start.config(state="disabled"); manual_stop.config(state="disabled")
