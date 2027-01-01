@@ -203,6 +203,13 @@ class TestMonitor(unittest.TestCase):
             self.assertFalse(jobs[0][-1])  # Uncertain footage is never auto-uploaded.
             self.assertFalse(fake.active)
 
+    def test_monitor_waits_when_game_is_not_open_yet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/"obs.mp4"; source.write_bytes(b"synthetic")
+            frames=[RuntimeError("no source")]*15+[("ASSEMBLE YOUR TEAM","")]*2+[("","VICTORY")]*2
+            jobs,_=self.run_monitor(frames,FakeRecorder(source),Path(tmp))
+            self.assertEqual([j[4] for j in jobs],["victory"])
+
     def test_monitor_stops_when_obs_connection_is_lost(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake=FakeRecorder(Path(tmp)/"obs.mp4"); original=fake.request; calls=[]
@@ -231,6 +238,23 @@ class TestMonitor(unittest.TestCase):
             with patch.object(ac,"wait_ready",side_effect=ready,create=True),patch.object(ac,"prepare",side_effect=fake_prepare),patch.object(ac,"media_info",return_value=60.0):
                 ac.process_match(root/"obs.mp4",make_run(root,False),"victory","","victory",lambda s:None)
             self.assertEqual(order,["ready","prepare"])
+
+class TestLaunch(unittest.TestCase):
+    def launch(self, listening, running):
+        started=[]; replies=iter(listening)
+        with patch.object(ac,"obs_listening",side_effect=lambda port:next(replies)),patch.object(ac,"obs_running",return_value=running),\
+             patch.object(ac,"start_obs",side_effect=lambda:started.append(1)),patch.object(ac.time,"sleep"):
+            try: ac.ensure_obs(4455,lambda s:None,attempts=3); error=""
+            except RuntimeError as exc: error=str(exc)
+        return len(started),error
+    def test_obs_already_available_is_left_alone(self):
+        self.assertEqual(self.launch([True],True),(0,""))
+    def test_closed_obs_is_started(self):
+        self.assertEqual(self.launch([False,False,True],False),(1,""))
+    def test_open_obs_without_websocket_is_not_started_twice(self):
+        started,error=self.launch([False]*4,True)
+        self.assertEqual(started,0)
+        self.assertIn("WebSocket",error)
 
 class FakeRecorder:
     """OBS stand-in that stays active for `finishing` status polls after StopRecord."""
