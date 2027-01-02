@@ -177,6 +177,12 @@ def save_history_folder(folder,path=None):
     path.parent.mkdir(parents=True,exist_ok=True)
     write_atomic(path,json.dumps({"history_folder":str(folder)},indent=2))
 
+def match_time(captured_at):
+    """Start of a match as shown in Match History."""
+    try: t=datetime.fromisoformat(captured_at)
+    except (TypeError,ValueError): return "Unknown"
+    return f"{t:%a %b} {t.day}, {t.year}  {t.hour%12 or 12}:{t:%M %p}"
+
 def previous_reports(root, limit=3):
     history=[]
     for f in sorted(root.glob("*/coaching-report.md"),key=lambda p:p.stat().st_mtime,reverse=True)[:limit]:
@@ -454,9 +460,9 @@ def main(auto=False):
     def append(s):
         logs.config(state="normal"); logs.insert("end",datetime.now().strftime("%H:%M:%S  ")+s+"\n"); logs.see("end"); logs.config(state="disabled")
     hist.columnconfigure(0,weight=1); hist.rowconfigure(0,weight=1); hist.rowconfigure(2,weight=2)
-    tree=ttk.Treeview(hist,columns=("outcome","report","duration"),show="tree headings",selectmode="browse")
-    tree.heading("#0",text="Match"); tree.heading("outcome",text="Result cue"); tree.heading("report",text="Report"); tree.heading("duration",text="Duration")
-    tree.column("#0",width=245); tree.column("outcome",width=95); tree.column("report",width=110); tree.column("duration",width=80)
+    tree=ttk.Treeview(hist,columns=("when","outcome","report","duration"),show="tree headings",selectmode="browse")
+    tree.heading("#0",text="Match"); tree.heading("when",text="Date and time"); tree.heading("outcome",text="Result cue"); tree.heading("report",text="Report"); tree.heading("duration",text="Duration")
+    tree.column("#0",width=245); tree.column("when",width=185); tree.column("outcome",width=95); tree.column("report",width=110); tree.column("duration",width=80)
     tree.grid(row=0,sticky="nsew")
     hbar=ttk.Frame(hist); hbar.grid(row=1,sticky="ew",pady=7)
     paths={}
@@ -476,7 +482,7 @@ def main(auto=False):
         for f in sorted(dest.glob("*/capture.json"),reverse=True):
             try:
                 x=json.loads(f.read_text(encoding="utf-8")); p=f.parent
-                key=tree.insert("","end",text=p.name,values=(x.get("detected_outcome","unknown"),
+                key=tree.insert("","end",text=p.name,values=(match_time(x.get("captured_at")),x.get("detected_outcome","unknown"),
                     "Ready" if (p/"coaching-report.md").exists() else "Local clips",f"{x.get('duration_seconds',0)/60:.1f} min"))
                 paths[key]=p
             except (OSError,ValueError,TypeError): pass

@@ -29,6 +29,15 @@ class TestPreferences(unittest.TestCase):
                 settings.write_text(content)
                 self.assertEqual(ac.load_history_folder(settings),default)
 
+class TestHistory(unittest.TestCase):
+    def test_match_start_is_readable(self):
+        self.assertEqual(ac.match_time("2027-01-01T18:31:00.022626-08:00"),"Fri Jan 1, 2027  6:31 PM")
+        self.assertEqual(ac.match_time("2026-12-31T00:05:45-08:00"),"Thu Dec 31, 2026  12:05 AM")
+
+    def test_unreadable_match_start_is_unknown(self):
+        for value in (None,"","yesterday",5):
+            with self.subTest(value=value): self.assertEqual(ac.match_time(value),"Unknown")
+
 class TestDetection(unittest.TestCase):
     def test_start_cue_with_words_joined_by_ocr(self):
         # Real reading of the attack setup bar on Havana; it hid the start of attack-first matches.
