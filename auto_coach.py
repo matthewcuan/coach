@@ -470,13 +470,13 @@ def main(auto=False):
     def selected():
         s=tree.selection(); return paths.get(s[0]) if s else None
     def show_report(*_):
-        p=selected(); text=""
+        p=selected(); text=""; open_btn.config(state="normal" if p else "disabled")
         if p:
             f=p/"coaching-report.md"
             text=f.read_text(encoding="utf-8") if f.exists() else "No automatic AI report. Upload clips with coaching-prompt.txt or enable AI for subsequent detected matches."
         preview.config(state="normal"); preview.delete("1.0","end"); preview.insert("end",text); preview.config(state="disabled")
     def refresh():
-        tree.delete(*tree.get_children()); paths.clear()
+        tree.delete(*tree.get_children()); paths.clear(); show_report()
         dest=Path(folder.get()).expanduser()
         if not dest.is_dir(): return
         for f in sorted(dest.glob("*/capture.json"),reverse=True):
@@ -492,7 +492,7 @@ def main(auto=False):
             if os.name=="nt": os.startfile(str(p))
             else: subprocess.Popen(["xdg-open",str(p)])
     ttk.Button(hbar,text="Refresh",command=refresh).pack(side="left")
-    ttk.Button(hbar,text="Open match folder",command=open_folder).pack(side="left",padx=8)
+    open_btn=ttk.Button(hbar,text="Open match folder",command=open_folder,state="disabled"); open_btn.pack(side="left",padx=8)
     tree.bind("<<TreeviewSelect>>",show_report)
     def poll():
         nonlocal running,working
