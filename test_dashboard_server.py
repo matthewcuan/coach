@@ -62,6 +62,22 @@ class TestMatches(unittest.TestCase):
         m=self.one()
         self.assertEqual((m["hero"],m["map"],m["complete"],m["stats"]),("Mercy",None,None,dict.fromkeys(ds.STATS)))
 
+    def test_extreme_numeric_values_do_not_hide_valid_matches(self):
+        capture(self.root,"bad",duration_seconds=10**400,reviewed={"schemaVersion":1,"stats":{"deaths":10**400,"assists":0}})
+        capture(self.root,"good")
+        matches={m["id"]:m for m in ds.load_matches(self.root)}
+        self.assertEqual(set(matches),{"bad","good"})
+        self.assertIsNone(matches["bad"]["durationSeconds"])
+        self.assertIsNone(matches["bad"]["stats"]["deaths"])
+        self.assertEqual(matches["bad"]["stats"]["assists"],0)
+
+    def test_schema_version_must_be_integer_one(self):
+        for i,version in enumerate((True,1.0,"1",None)):
+            capture(self.root,str(i),reviewed={"schemaVersion":version,"map":"Nepal","stats":{"deaths":4}})
+        for m in ds.load_matches(self.root):
+            self.assertIsNone(m["map"])
+            self.assertIsNone(m["stats"]["deaths"])
+
     def test_unusable_reviewed_file_is_ignored(self):
         for i,reviewed in enumerate((["x"],{"schemaVersion":2,"map":"Nepal"},{"schemaVersion":1,"map":None,"stats":[]})):
             capture(self.root,f"m{i}",reviewed=reviewed)

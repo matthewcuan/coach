@@ -25,8 +25,9 @@ def date_or_none(value):
     except (TypeError,ValueError): return None
 
 def number_or_none(value):
-    valid=isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) and value>=0
-    return value if valid else None
+    if type(value) not in (int,float) or value<0: return None
+    try: return value if math.isfinite(value) else None
+    except OverflowError: return None
 
 def read_object(path):
     try: value=json.loads(path.read_text(encoding="utf-8"))
@@ -41,7 +42,7 @@ def load_matches(root):
         if info is None: continue
         details=read_object(path.parent/"manifest.json") or {}
         reviewed=read_object(path.parent/"match-stats.json") or {}  # Written by the coach after watching the clips.
-        if reviewed.get("schemaVersion")!=1: reviewed={}
+        if type(reviewed.get("schemaVersion")) is not int or reviewed["schemaVersion"]!=1: reviewed={}
         stats=reviewed.get("stats") if isinstance(reviewed.get("stats"),dict) else {}
         complete=reviewed.get("complete") if isinstance(reviewed.get("complete"),bool) else None
         try: report=(path.parent/"coaching-report.md").read_text(encoding="utf-8",errors="replace")

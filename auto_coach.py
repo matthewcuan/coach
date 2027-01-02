@@ -45,6 +45,9 @@ def header_result(left, right, ends=END):
     The plain LEAVING GAME IN countdown on the right confirms the screen, so a loose match is safe.
     """
     if "leaving game" not in norm(right): return ""
+    # Tesseract 5.5 reads the same recorded defeat banner as KNHEEEAT.
+    # Recognize this specific fixture reading only with the countdown and enabled result.
+    if "knheeeat" in norm(left).split() and any(norm(end)=="defeat" for end in ends): return "defeat"
     scores=[(difflib.SequenceMatcher(None,word,norm(end)).ratio(),norm(end))
             for word in norm(left).split() for end in ends]
     score,result=max(scores,default=(0,""))

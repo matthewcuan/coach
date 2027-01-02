@@ -90,6 +90,24 @@ class TestDashboard(unittest.TestCase):
         self.page.locator("#refresh").click(); self.row(0).get_by_text("Nepal").wait_for()
         text=self.row(0).inner_text(); self.assertIn("Ana",text); self.assertIn("/ 6",text); self.assertEqual(self.row(0).locator("[data-report]").count(),1)
 
+    def test_explicit_clear_and_date_update_survive_reload(self):
+        p=self.page
+        reviewed=self.root/"m1"/"match-stats.json"
+        reviewed.write_text(json.dumps({"schemaVersion":1,"stats":{"deaths":5}}),encoding="utf-8")
+        p.locator("#refresh").click(); self.row(2).get_by_text("— / — / 5").wait_for()
+        self.edit(2,result="unknown",deaths="",hero="Ana")
+        self.assertIn("UNKNOWN",self.row(2).inner_text())
+        self.assertIn("— / — / —",self.row(2).inner_text())
+        path=self.root/"m1"/"capture.json"; info=json.loads(path.read_text()); info["captured_at"]="2027-01-02T10:00:00-08:00"; path.write_text(json.dumps(info))
+        p.reload(); self.connected()
+        self.assertIn("Ana",self.row(0).inner_text())
+        self.assertIn("UNKNOWN",self.row(0).inner_text())
+        self.assertIn("— / — / —",self.row(0).inner_text())
+        self.row(0).get_by_role("button",name="Edit").click()
+        p.once("dialog",lambda d:d.accept()); p.locator("#remove-match").click()
+        self.assertIn("WIN",self.row(0).inner_text())
+        self.assertIn("— / — / 5",self.row(0).inner_text())
+
     def test_goals(self):
         p=self.page; p.locator("#add-goal").click(); p.locator("#goal-form [name=title]").fill("Use cover"); p.locator("#goal-form [name=target]").fill("2"); p.locator("#goal-form [name=progress]").fill("3")
         p.get_by_role("button",name="Save goal").click(); self.assertIn("not exceeding",p.locator("#goal-error").inner_text())
