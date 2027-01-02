@@ -30,6 +30,11 @@ class TestPreferences(unittest.TestCase):
                 self.assertEqual(ac.load_history_folder(settings),default)
 
 class TestDetection(unittest.TestCase):
+    def test_start_cue_with_words_joined_by_ocr(self):
+        # Real reading of the attack setup bar on Havana; it hid the start of attack-first matches.
+        self.assertEqual(ac.classify("oe PREPARETO ATTACK lb",""),("start","prepare to attack"))
+        self.assertEqual(ac.classify("unprepare to attack",""),("none",""))
+
     def test_screen_cues(self):
         self.assertEqual(ac.classify("ASSEMBLE YOUR TEAM",""),("start","assemble your team"))
         self.assertEqual(ac.classify(""," VICTORY! "),("end","victory"))

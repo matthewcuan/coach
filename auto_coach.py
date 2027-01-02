@@ -35,7 +35,7 @@ def classify(top, center, starts=START, ends=END):
             return "end", norm(marker)
     text = norm(top + " " + center)
     for marker in starts:
-        if re.search(r"\b"+re.escape(norm(marker))+r"\b", text):
+        if re.search(r"\b"+" ?".join(norm(marker).split())+r"\b", text):  # OCR can join words.
             return "start", norm(marker)
     return "none", ""
 
