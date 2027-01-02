@@ -24,7 +24,7 @@ def date_or_none(value):
     try: datetime.fromisoformat(value); return value
     except (TypeError,ValueError): return None
 
-def seconds_or_none(value):
+def number_or_none(value):
     valid=isinstance(value,(int,float)) and not isinstance(value,bool) and math.isfinite(value) and value>=0
     return value if valid else None
 
@@ -40,15 +40,20 @@ def load_matches(root):
         info=read_object(path)
         if info is None: continue
         details=read_object(path.parent/"manifest.json") or {}
+        reviewed=read_object(path.parent/"match-stats.json") or {}  # Written by the coach after watching the clips.
+        if reviewed.get("schemaVersion")!=1: reviewed={}
+        stats=reviewed.get("stats") if isinstance(reviewed.get("stats"),dict) else {}
+        complete=reviewed.get("complete") if isinstance(reviewed.get("complete"),bool) else None
         try: report=(path.parent/"coaching-report.md").read_text(encoding="utf-8",errors="replace")
         except OSError: report=None
         result=result_of(info.get("detected_outcome"))
         matches.append({"id":path.parent.name,"date":date_or_none(info.get("captured_at")),
-            "hero":text_or_none(details.get("hero")),"rank":text_or_none(details.get("rank")),"map":None,"result":result,
-            "durationSeconds":seconds_or_none(info.get("duration_seconds")),
+            "hero":text_or_none(reviewed.get("hero")) or text_or_none(details.get("hero")),
+            "rank":text_or_none(details.get("rank")),"map":text_or_none(reviewed.get("map")),"result":result,
+            "durationSeconds":number_or_none(info.get("duration_seconds")),
             # Seeing the result screen does not prove the first round was recorded.
-            "complete":False if result=="unknown" else None,
-            "report":report,"stats":dict.fromkeys(STATS)})
+            "complete":False if result=="unknown" else complete,
+            "report":report,"stats":{name:number_or_none(stats.get(name)) for name in STATS}})
     return matches
 
 class Handler(BaseHTTPRequestHandler):

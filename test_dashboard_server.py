@@ -6,11 +6,12 @@ import threading
 import unittest
 import dashboard_server as ds
 
-def capture(root, name, manifest=None, report=None, **info):
+def capture(root, name, manifest=None, report=None, reviewed=None, **info):
     folder=Path(root)/name; folder.mkdir()
     (folder/"capture.json").write_text(json.dumps({"captured_at":"2027-01-01T18:11:17-08:00","detected_outcome":"defeat",
         "stop_reason":"defeat","source_file":"C:\\Users\\someone\\Videos\\x.mkv","duration_seconds":718.7,**info}),encoding="utf-8")
     if manifest is not None: (folder/"manifest.json").write_text(json.dumps(manifest),encoding="utf-8")
+    if reviewed is not None: (folder/"match-stats.json").write_text(json.dumps(reviewed),encoding="utf-8")
     if report is not None: (folder/"coaching-report.md").write_text(report,encoding="utf-8")
 
 class TestMatches(unittest.TestCase):
@@ -48,6 +49,27 @@ class TestMatches(unittest.TestCase):
             (self.root/name).mkdir(); (self.root/name/"capture.json").write_text(text)
         (self.root/"still-encoding").mkdir()
         self.assertEqual([m["id"] for m in ds.load_matches(self.root)],["good"])
+
+    def test_reviewed_stats_fill_gaps(self):
+        stats={"eliminations":20,"assists":0,"deaths":7,"damage":15000.5,"healing":None,"mitigation":12000}
+        capture(self.root,"m1",{"hero":"Mercy"},reviewed={"schemaVersion":1,"hero":"Mixed","map":"Nepal","complete":True,"stats":stats})
+        m=self.one()
+        self.assertEqual((m["hero"],m["map"],m["complete"],m["stats"]),("Mixed","Nepal",True,stats))
+
+    def test_invalid_reviewed_values_are_null(self):
+        capture(self.root,"m1",{"hero":"Mercy"},reviewed={"schemaVersion":1,"hero":None,"map":7,"complete":"yes",
+            "stats":{"eliminations":-1,"assists":"3","deaths":True,"extra":5}})
+        m=self.one()
+        self.assertEqual((m["hero"],m["map"],m["complete"],m["stats"]),("Mercy",None,None,dict.fromkeys(ds.STATS)))
+
+    def test_unusable_reviewed_file_is_ignored(self):
+        for i,reviewed in enumerate((["x"],{"schemaVersion":2,"map":"Nepal"},{"schemaVersion":1,"map":None,"stats":[]})):
+            capture(self.root,f"m{i}",reviewed=reviewed)
+        for m in ds.load_matches(self.root): self.assertEqual((m["map"],m["stats"]),(None,dict.fromkeys(ds.STATS)))
+
+    def test_review_cannot_mark_interrupted_capture_complete(self):
+        capture(self.root,"m1",detected_outcome="unknown",reviewed={"schemaVersion":1,"complete":True})
+        self.assertIs(self.one()["complete"],False)
 
     def test_newest_first_and_missing_folder(self):
         capture(self.root,"20270101-1"); capture(self.root,"20270102-1")
