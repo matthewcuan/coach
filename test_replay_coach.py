@@ -109,6 +109,16 @@ class TestPrepare(unittest.TestCase):
                 result=subprocess.check_output(["ffprobe","-v","error","-show_streams","-of","json",str(out/p["file"])])
                 self.assertEqual([s["codec_type"] for s in json.loads(result)["streams"]],["video"])
                 self.assertEqual(json.loads(result)["streams"][0]["height"],180)
+    @unittest.skipUnless(hasattr(subprocess,"BELOW_NORMAL_PRIORITY_CLASS"),"Windows priority classes required")
+    def test_encoding_yields_to_match_detection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src=Path(tmp)/"clip.mp4"
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","testsrc2=size=320x180:rate=12","-t","2",str(src)],check=True)
+            with patch.object(rc.subprocess,"run",wraps=subprocess.run) as run:
+                rc.prepare(src,Path(tmp)/"out",rc.Match(),lambda x:None)
+            encodes=[c for c in run.call_args_list if "libx264" in c.args[0]]
+            self.assertEqual([c.kwargs.get("creationflags") for c in encodes],[subprocess.BELOW_NORMAL_PRIORITY_CLASS])
+
     def test_invalid_no_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             src=Path(tmp)/"audio.wav"

@@ -93,7 +93,9 @@ def prepare(source, destination, settings, log=print):
                "-pix_fmt", "yuv420p", "-map_metadata", "-1", "-map_chapters", "-1"]
         cmd += ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "96k"] if settings.audio else ["-an"]
         cmd += ["-movflags", "+faststart", str(temp)]
-        proc = subprocess.run(cmd, capture_output=True, text=True)
+        # Low priority: a slowed screen reader can miss the start of the next match.
+        proc = subprocess.run(cmd, capture_output=True, text=True,
+                              creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         if proc.returncode:
             temp.unlink(missing_ok=True)
             raise RuntimeError(f"Encoding failed; original untouched. Partial batch: {folder}\n{proc.stderr[-2500:]}")
