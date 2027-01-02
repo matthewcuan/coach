@@ -105,6 +105,12 @@ class TestDetection(unittest.TestCase):
         self.assertEqual(ac.header_result("VICTQRY","LEAVING GAME IN: 7"),"victory")
         self.assertEqual(ac.header_result("DEFEAT","MATCH TIME: 11:05"),"")
         self.assertEqual(ac.header_result("=","LEAVING GAME IN: 7"),"")
+    def test_tesseract_55_header_alias_requires_countdown_and_enabled_result(self):
+        self.assertEqual(ac.header_result("KNHEEEAT","LEAVING GAME IN: #7"),"defeat")
+        self.assertEqual(ac.header_result("KNHEEEAT","MATCH TIME: 11:05"),"")
+        self.assertEqual(ac.header_result("KNHEEEAT","LEAVING GAME IN: #7",("victory","draw")),"")
+        self.assertEqual(ac.header_result("UNRELATED","LEAVING GAME IN: #7"),"")
+
     def test_timeout(self):
         d=ac.Detector(max_seconds=100)
         d.mark_start(0)

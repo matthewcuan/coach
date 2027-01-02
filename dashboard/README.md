@@ -5,7 +5,7 @@ Open `index.html` in a browser for manual mode, or serve it from the Replay Coac
 - Filters: hero, date range, confirmed complete capture.
 - Win rate is wins / (wins + losses); draws and unknown results are excluded.
 - Average statistics exclude null values and show the sample count; zero is a valid statistic. Mixed and unknown heroes are excluded from individual hero averages. The dashboard does not infer statistics or hero-specific totals from reports.
-- Match notes/reports are displayed as plain text. Manual corrections override the matching ID in the browser without modifying capture files. Remove a correction to restore the imported row. Browser-local entries/goals persist only within that browser origin; export a backup before migrating devices or clearing browser storage. Export contains local entries and goals, not the automatically imported match archive.
+- Match notes/reports are rendered as escaped Markdown. Manual corrections override only edited fields in the matching ID without modifying capture files; clearing a field is an explicit override. Unedited fields continue to update from disk. Version 2 backups preserve sparse corrections and version 1 backups remain readable. Existing legacy corrections keep their original override semantics until edited. Remove a correction to restore the imported row. Browser-local entries/goals persist only within that browser origin; export a backup before migrating devices or clearing browser storage. Export contains local entries and goals, not the automatically imported match archive.
 - Sample mode uses invented example data, kept separate from real history.
 
 ## Backend contract
@@ -27,3 +27,5 @@ Stats are nonnegative numbers or null. For mixed-hero matches, return `Mixed` an
 ## Developer smoke test
 
 Run `node dashboard/smoke-test.cjs` with Playwright installed. Set `CHROMIUM_PATH` if using an existing Chromium binary. Tests use synthetic data and an isolated browser profile. The Python capture app remains unchanged by this frontend.
+
+Run `node dashboard/data-test.cjs` for dependency-free tests of the actual page data helpers (no browser required).
